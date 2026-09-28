@@ -116,7 +116,11 @@ using namespace facebook::react;
       self->_surfaceHandler->start();
       self->_startPending = NO;
 
-      [self->_surfacePresenter setupAnimationDriverWithSurfaceHandler:*self->_surfaceHandler];
+      // `start()` is a no-op if the surface got unregistered in the meantime (e.g. by an instance teardown), and then
+      // there is no ShadowTree to take a MountingCoordinator from.
+      if (self->_surfaceHandler->getStatus() == SurfaceHandler::Status::Running) {
+        [self->_surfacePresenter setupAnimationDriverWithSurfaceHandler:*self->_surfaceHandler];
+      }
     }
 
     [self _propagateStageChange];
