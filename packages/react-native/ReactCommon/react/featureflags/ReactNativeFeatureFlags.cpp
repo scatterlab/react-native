@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<023b0be9315450130aac118c65ac53eb>>
+ * @generated SignedSource<<2ef644a2ee5ef69c8ac3cc18d81c772e>>
  */
 
 /**
@@ -244,6 +244,10 @@ bool ReactNativeFeatureFlags::fixDifferentiatorParentTagForUnflattenCase() {
 
 bool ReactNativeFeatureFlags::fixMappingOfEventPrioritiesBetweenFabricAndReact() {
   return getAccessor().fixMappingOfEventPrioritiesBetweenFabricAndReact();
+}
+
+bool ReactNativeFeatureFlags::fixTextLayoutOnPixelDensityChange() {
+  return getAccessor().fixTextLayoutOnPixelDensityChange();
 }
 
 bool ReactNativeFeatureFlags::fixYogaFlexBasisFitContentInMainAxis() {
