@@ -104,3 +104,8 @@ ReactCommon/react/renderer/components/text/ParagraphShadowNode.cpp
 ReactCommon/react/renderer/textlayoutmanager/TextLayoutManagerExtended.h
 src/private/featureflags/ReactNativeFeatureFlags.js
 src/private/featureflags/specs/NativeReactNativeFeatureFlags.js
+# Generated at pack time from the feature-flag spec above: prepack regenerates the
+# FBReactNativeSpec JSI header, and build-types emits the .d.ts for both flag files.
+React/FBReactNativeSpec/FBReactNativeSpecJSI.h
+types_generated/src/private/featureflags/ReactNativeFeatureFlags.d.ts
+types_generated/src/private/featureflags/specs/NativeReactNativeFeatureFlags.d.ts
