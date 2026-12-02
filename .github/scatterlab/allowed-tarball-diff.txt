@@ -73,3 +73,34 @@ React/Fabric/Surface/RCTFabricSurface.mm
 React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm
 React/Fabric/Mounting/ComponentViews/View/RCTViewComponentView.mm
 React/Tests/Mounting/RCTViewComponentViewTests.mm
+
+# Text drawn at the old pixel density after a density change without Activity recreation
+# (configChanges="density"): ParagraphShadowNode only refreshed its state when the
+# attributed string changed, so a mounted TextView kept the spannable built for the old
+# density (font px) and was clipped by its new frame. Cherry-pick of upstream
+# https://github.com/react/react-native/pull/59049 (d026c0fa9a5), with the
+# fixTextLayoutOnPixelDensityChange flag defaulting to true in this fork. The rest are
+# the feature-flag files that scripts/featureflags regenerates for the new flag.
+# C++ and Kotlin reach the app only through this fork's Android prebuilt release.
+ReactAndroid/src/main/java/com/facebook/react/internal/featureflags/ReactNativeFeatureFlags.kt
+ReactAndroid/src/main/java/com/facebook/react/internal/featureflags/ReactNativeFeatureFlagsCxxAccessor.kt
+ReactAndroid/src/main/java/com/facebook/react/internal/featureflags/ReactNativeFeatureFlagsCxxInterop.kt
+ReactAndroid/src/main/java/com/facebook/react/internal/featureflags/ReactNativeFeatureFlagsDefaults.kt
+ReactAndroid/src/main/java/com/facebook/react/internal/featureflags/ReactNativeFeatureFlagsLocalAccessor.kt
+ReactAndroid/src/main/java/com/facebook/react/internal/featureflags/ReactNativeFeatureFlagsProvider.kt
+ReactAndroid/src/main/jni/react/fabric/FabricMountingManager.cpp
+ReactAndroid/src/main/jni/react/featureflags/JReactNativeFeatureFlagsCxxInterop.cpp
+ReactAndroid/src/main/jni/react/featureflags/JReactNativeFeatureFlagsCxxInterop.h
+ReactCommon/react/featureflags/ReactNativeFeatureFlags.cpp
+ReactCommon/react/featureflags/ReactNativeFeatureFlags.h
+ReactCommon/react/featureflags/ReactNativeFeatureFlagsAccessor.cpp
+ReactCommon/react/featureflags/ReactNativeFeatureFlagsAccessor.h
+ReactCommon/react/featureflags/ReactNativeFeatureFlagsDefaults.h
+ReactCommon/react/featureflags/ReactNativeFeatureFlagsDynamicProvider.h
+ReactCommon/react/featureflags/ReactNativeFeatureFlagsProvider.h
+ReactCommon/react/nativemodule/featureflags/NativeReactNativeFeatureFlags.cpp
+ReactCommon/react/nativemodule/featureflags/NativeReactNativeFeatureFlags.h
+ReactCommon/react/renderer/components/text/ParagraphShadowNode.cpp
+ReactCommon/react/renderer/textlayoutmanager/TextLayoutManagerExtended.h
+src/private/featureflags/ReactNativeFeatureFlags.js
+src/private/featureflags/specs/NativeReactNativeFeatureFlags.js
