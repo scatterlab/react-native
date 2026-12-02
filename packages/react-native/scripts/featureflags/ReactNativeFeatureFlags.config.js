@@ -708,7 +708,7 @@ const definitions: FeatureFlagDefinitions = {
       ossReleaseStage: 'none',
     },
     fixTextLayoutOnPixelDensityChange: {
-      defaultValue: false,
+      defaultValue: true,
       metadata: {
         dateAdded: '2026-10-11',
         description:

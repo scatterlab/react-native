@@ -73,3 +73,13 @@ React/Fabric/Surface/RCTFabricSurface.mm
 React/Fabric/Mounting/ComponentViews/ScrollView/RCTScrollViewComponentView.mm
 React/Fabric/Mounting/ComponentViews/View/RCTViewComponentView.mm
 React/Tests/Mounting/RCTViewComponentViewTests.mm
+
+# Text drawn at the old pixel density after a density change without Activity recreation
+# (configChanges="density"). Upstream https://github.com/react/react-native/pull/59049
+# (d026c0fa9a5, in v0.89.0) ships the fix behind fixTextLayoutOnPixelDensityChange,
+# default false; this fork defaults it to true. These are the files scripts/featureflags
+# regenerates for that default. C++ and Kotlin reach the app only through this fork's
+# Android prebuilt release.
+ReactAndroid/src/main/java/com/facebook/react/internal/featureflags/ReactNativeFeatureFlagsDefaults.kt
+ReactCommon/react/featureflags/ReactNativeFeatureFlagsDefaults.h
+src/private/featureflags/ReactNativeFeatureFlags.js

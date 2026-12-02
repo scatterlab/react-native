@@ -4,7 +4,7 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  *
- * @generated SignedSource<<df6b063139f69a8d46f8dc3d0bcd5229>>
+ * @generated SignedSource<<a571a9089d1ce63585a526aafb172b8e>>
  */
 
 /**
@@ -274,7 +274,7 @@ class ReactNativeFeatureFlagsDefaults : public ReactNativeFeatureFlagsProvider {
   }
 
   bool fixTextLayoutOnPixelDensityChange() override {
-    return false;
+    return true;
   }
 
   bool fixYogaFlexBasisFitContentInMainAxis() override {
