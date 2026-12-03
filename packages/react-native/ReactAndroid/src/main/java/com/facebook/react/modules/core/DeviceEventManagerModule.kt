@@ -48,7 +48,12 @@ public open class DeviceEventManagerModule(
 
         override fun onHostPause(): Unit = Unit
 
-        override fun onHostDestroy(): Unit = Unit
+        // ReactHost.destroy() runs this before invalidate(), and currentActivity is cleared
+        // right after it. interceptEnabled is kept for a recreated activity's onHostResume.
+        override fun onHostDestroy() {
+          val activity = reactApplicationContext.currentActivity as? ReactActivity ?: return
+          activity.backPressedCallback.isEnabled = false
+        }
       }
 
   override fun initialize() {
