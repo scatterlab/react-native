@@ -37,7 +37,7 @@ export interface BackHandlerStatic {
   addEventListener(
     eventName: BackPressEventName,
     handler: (event: HardwareBackPressEvent) => boolean | null | undefined,
-  ): NativeEventSubscription;
+  ): NativeEventSubscription & {setEnabled(enabled: boolean): void};
 }
 
 export const BackHandler: BackHandlerStatic;
