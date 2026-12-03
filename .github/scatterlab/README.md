@@ -256,6 +256,26 @@ controlled는 키스트로크마다 JS를 왕복해 `-_setAttributedString:`을 
 
 검증 절차와 회귀 판정 기준은 [ime-qa.md](ime-qa.md).
 
+## 예측 뒤로가기: back-to-home 애니메이션
+
+Google Play AEP-PB-GAB 대응. 상류 `ReactActivity`는 `OnBackPressedCallback(true)`를 늘 켜 두므로, 루트 화면에서도 시스템이 back-to-home 애니메이션을 재생하지 못한다(켜진 콜백이 하나라도 있으면 시스템은 뒤로가기를 앱에 넘긴다). 설계는 상류 PR [59292](https://github.com/react/react-native/pull/59292)(open)와 같지만 구현은 따로 썼다.
+
+| 파일 | 하는 일 |
+| --- | --- |
+| `ReactActivity.java` | 콜백을 **꺼진 채** 시작한다. 등록 조건은 API 33+ 이면서 targetSdk ≥ 36(상류 [#59897](https://github.com/react/react-native/pull/59897)). `getBackPressedCallback()`을 공개한다. `invokeDefaultOnBackPressed`는 `true`로 되돌리지 않고 호출 전 상태를 복원한다 |
+| `DeviceEventManagerModule.kt` | `setInterceptEnabled(boolean)`: UI 스레드에서 현재 액티비티가 `ReactActivity`이면 그 콜백을 켜고 끈다. 상태는 모듈이 들고 있다가 host resume마다 다시 적용하고(액티비티 재생성 대응), 인스턴스 teardown(JS reload 포함) 때 끈다 |
+| `NativeDeviceEventManager.js` | spec에 optional `setInterceptEnabled` 추가. iOS에는 이 모듈이 없어 no-op |
+| `BackHandler.android.js` | `addEventListener`가 돌려주는 구독에 `setEnabled(boolean)`(기본 `true`)을 더한다. 꺼진 구독은 dispatch에서 건너뛰고 배열 위치는 그대로 둔다. 켜진 구독이 0→1개가 되면 `setInterceptEnabled(true)`, 1→0개가 되면 `false` |
+| `BackHandler.{ios.js,js.flow}`, `types_DEPRECATED/.../BackHandler.d.ts` | 구독 타입에 `setEnabled` 추가. iOS는 no-op |
+
+**앱 계약: 켜진 BackHandler 구독이 하나라도 있다 ⇔ JS가 뒤로가기를 받는다.** 없으면 시스템이 뒤로가기를 처리하고 루트 액티비티에서 back-to-home 애니메이션을 재생한다. 그러므로 루트 화면에서 애니메이션을 원하면 그 화면에서는 구독을 떼거나 `setEnabled(false)`로 꺼야 한다 — 구독이 켜져 있으면 핸들러가 `false`를 반환해도 이미 JS가 이벤트를 가져간 뒤다(그때는 `exitApp` → `invokeDefaultOnBackPressed`로 기본 뒤로가기가 돌지만 애니메이션은 없다).
+
+remove 후 다시 add하면 맨 위(가장 먼저 불리는 자리)로 올라간다. 우선순위를 지켜야 하는 리스너(예: react-navigation `useBackButton`, 컨테이너 마운트 때 한 번 등록돼 맨 아래에 있다)는 등록을 유지한 채 `setEnabled(canGoBack)`으로 토글한다.
+
+- targetSdk < 36이면 콜백을 등록하지 않으므로 상류 이전 동작과 같다.
+- 매니페스트 `enableOnBackInvokedCallback`이 false이거나 API < 33이면 시스템이 `onBackPressed()`를 직접 부르므로 콜백 상태와 무관하게 JS가 뒤로가기를 받는다.
+- `ReactAndroid/**` 수정이라 앱에는 Android prebuilt 릴리스로만 들어간다.
+
 ## Android prebuilt
 
 Android는 fork의 npm tarball에 든 `ReactAndroid/**` 소스를 아예 컴파일하지 않는다 — RNGP가 `com.facebook.react:react-android:<VERSION_NAME>`을 Maven Central에서 force resolve 하기 때문이다. 패치된 AAR을 실어 보내는 경로는 [`android-prebuilt.md`](android-prebuilt.md)에 있다.

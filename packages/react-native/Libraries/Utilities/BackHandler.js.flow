@@ -27,7 +27,7 @@ type TBackHandler = {
   addEventListener(
     eventName: BackPressEventName,
     handler: (event: HardwareBackPressEvent) => ?boolean,
-  ): {remove: () => void, ...},
+  ): {remove: () => void, setEnabled: (enabled: boolean) => void, ...},
 };
 
 /**

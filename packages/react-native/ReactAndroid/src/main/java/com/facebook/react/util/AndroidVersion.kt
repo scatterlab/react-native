@@ -51,11 +51,13 @@ internal object AndroidVersion {
           context.applicationInfo.targetSdkVersion >= VERSION_CODE_VANILLA_ICE_CREAM
 
   /**
-   * This method is used to check if the current device is running Android 16 (SDK Level 36) or
-   * higher and the app is targeting Android 16 (SDK Level 36) or higher.
+   * This method is used to check if the current device is running Android 13 (SDK Level 33) or
+   * higher and the app is targeting Android 16 (SDK Level 36) or higher. From API 33 an app that
+   * opts in with `android:enableOnBackInvokedCallback="true"` no longer receives `onBackPressed()`
+   * from the system, not only on API 36 where targetSdk 36 makes that the default.
    */
   @JvmStatic
-  fun isAtLeastTargetSdk36(context: Context): Boolean =
-      Build.VERSION.SDK_INT >= VERSION_CODE_BAKLAVA &&
+  fun isAtLeastApi33AndTargetSdk36(context: Context): Boolean =
+      Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
           context.applicationInfo.targetSdkVersion >= VERSION_CODE_BAKLAVA
 }
