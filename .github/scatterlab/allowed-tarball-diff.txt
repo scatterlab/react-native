@@ -114,13 +114,19 @@ types_generated/src/private/featureflags/specs/NativeReactNativeFeatureFlags.d.t
 # was always enabled, so the system never played its back-to-home animation. It now starts
 # disabled and is registered on API 33+ when targetSdk >= 36 (the manifest opt-in stops
 # onBackPressed() from API 33, not only 36). BackHandler turns it on while JS has at least
-# one hardwareBackPress listener, through DeviceEventManager.setInterceptEnabled, and the
+# one enabled hardwareBackPress subscription, through DeviceEventManager.setInterceptEnabled;
+# subscriptions gain setEnabled() so a listener can step aside without losing its order
+# (the .ios/.js.flow/.d.ts files carry the type, and build-types re-emits it). The
 # module re-applies that state on host resume and clears it on teardown. Same design as
 # upstream https://github.com/react/react-native/pull/59292 (open), written separately.
 # Kotlin and Java reach the app only through this fork's Android prebuilt release; the
 # spec change also regenerates the FBReactNativeSpec ObjC files at pack time (the JSI
 # header is listed above).
 Libraries/Utilities/BackHandler.android.js
+Libraries/Utilities/BackHandler.ios.js
+Libraries/Utilities/BackHandler.js.flow
+types_DEPRECATED/Libraries/Utilities/BackHandler.d.ts
+types_generated/Libraries/Utilities/BackHandler.d.ts
 src/private/specs_DEPRECATED/modules/NativeDeviceEventManager.js
 ReactAndroid/api/ReactAndroid.api
 ReactAndroid/src/main/java/com/facebook/react/ReactActivity.java
