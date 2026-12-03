@@ -10,7 +10,9 @@ package com.facebook.react.modules.core
 import android.net.Uri
 import com.facebook.fbreact.specs.NativeDeviceEventManagerSpec
 import com.facebook.proguard.annotations.DoNotStripAny
+import com.facebook.react.ReactActivity
 import com.facebook.react.bridge.JavaScriptModule
+import com.facebook.react.bridge.LifecycleEventListener
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.UiThreadUtil
 import com.facebook.react.bridge.buildReadableMap
@@ -30,6 +32,38 @@ public open class DeviceEventManagerModule(
   private val invokeDefaultBackPressRunnable: Runnable = Runnable {
     UiThreadUtil.assertOnUiThread()
     backBtnHandler?.invokeDefaultOnBackPressed()
+  }
+
+  // Whether JS has a BackHandler listener. Lives here rather than on the activity so that a
+  // recreated activity gets it on resume, and a torn-down instance stops claiming back.
+  // UI thread only.
+  private var interceptEnabled = false
+  private var invalidated = false
+
+  private val lifecycleEventListener =
+      object : LifecycleEventListener {
+        override fun onHostResume() {
+          applyInterceptEnabled()
+        }
+
+        override fun onHostPause(): Unit = Unit
+
+        override fun onHostDestroy(): Unit = Unit
+      }
+
+  override fun initialize() {
+    super.initialize()
+    reactApplicationContext.addLifecycleEventListener(lifecycleEventListener)
+  }
+
+  override fun invalidate() {
+    reactApplicationContext.removeLifecycleEventListener(lifecycleEventListener)
+    val activity = reactApplicationContext.currentActivity as? ReactActivity
+    UiThreadUtil.runOnUiThread {
+      invalidated = true
+      activity?.backPressedCallback?.isEnabled = false
+    }
+    super.invalidate()
   }
 
   /** Sends an event to the JS instance that the hardware back has been pressed. */
@@ -57,6 +91,25 @@ public open class DeviceEventManagerModule(
     // the thread instances cannot be null, and scheduling on a thread after ReactApplicationContext
     // teardown is a noop.
     reactApplicationContext.runOnUiQueueThread(invokeDefaultBackPressRunnable)
+  }
+
+  /**
+   * Enables the current [ReactActivity]'s back callback while JS has a BackHandler listener, and
+   * disables it otherwise so the system handles back and can play its back-to-home animation.
+   */
+  override fun setInterceptEnabled(enabled: Boolean) {
+    UiThreadUtil.runOnUiThread {
+      if (invalidated) {
+        return@runOnUiThread
+      }
+      interceptEnabled = enabled
+      applyInterceptEnabled()
+    }
+  }
+
+  private fun applyInterceptEnabled() {
+    val activity = reactApplicationContext.currentActivity as? ReactActivity ?: return
+    activity.backPressedCallback.isEnabled = interceptEnabled
   }
 
   public companion object {

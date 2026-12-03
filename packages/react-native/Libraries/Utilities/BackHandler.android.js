@@ -20,6 +20,12 @@ type BackPressHandler = (event: HardwareBackPressEvent) => ?boolean;
 
 const _backPressSubscriptions: Array<BackPressHandler> = [];
 
+// Native only claims back (and so blocks the system back-to-home animation) while a listener is
+// registered. Called when the subscription count crosses between 0 and 1.
+function _setInterceptEnabled(enabled: boolean): void {
+  NativeDeviceEventManager?.setInterceptEnabled?.(enabled);
+}
+
 RCTDeviceEventEmitter.addListener(DEVICE_BACK_EVENT, function (nativeEvent) {
   const options = {};
   const nativeTimestamp = nativeEvent?.timeStamp;
@@ -74,12 +80,18 @@ const BackHandler: TBackHandler = {
   ): {remove: () => void, ...} {
     if (_backPressSubscriptions.indexOf(handler) === -1) {
       _backPressSubscriptions.push(handler);
+      if (_backPressSubscriptions.length === 1) {
+        _setInterceptEnabled(true);
+      }
     }
     return {
       remove: (): void => {
         const index = _backPressSubscriptions.indexOf(handler);
         if (index !== -1) {
           _backPressSubscriptions.splice(index, 1);
+          if (_backPressSubscriptions.length === 0) {
+            _setInterceptEnabled(false);
+          }
         }
       },
     };
