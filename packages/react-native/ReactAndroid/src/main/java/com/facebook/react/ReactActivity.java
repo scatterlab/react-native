@@ -26,10 +26,12 @@ public abstract class ReactActivity extends AppCompatActivity
 
   private final ReactActivityDelegate mDelegate;
 
-  // Due to enforced predictive back on targetSdk 36, 'onBackPressed()' is disabled by default.
-  // Using a workaround to trigger it manually.
+  // With predictive back (targetSdk 36, or the manifest opt-in on API 33+) the system no longer
+  // calls 'onBackPressed()', so this callback forwards back to it. It starts disabled and is only
+  // enabled while JS has a BackHandler listener (see DeviceEventManagerModule#setInterceptEnabled):
+  // any enabled callback makes the system skip its back-to-home animation.
   private final OnBackPressedCallback mBackPressedCallback =
-      new OnBackPressedCallback(true) {
+      new OnBackPressedCallback(false) {
         @Override
         public void handleOnBackPressed() {
           setEnabled(false);
@@ -59,7 +61,7 @@ public abstract class ReactActivity extends AppCompatActivity
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
     mDelegate.onCreate(savedInstanceState);
-    if (AndroidVersion.isAtLeastTargetSdk36(this)) {
+    if (AndroidVersion.isAtLeastApi33AndTargetSdk36(this)) {
       getOnBackPressedDispatcher().addCallback(this, mBackPressedCallback);
     }
   }
@@ -80,6 +82,14 @@ public abstract class ReactActivity extends AppCompatActivity
   protected void onDestroy() {
     super.onDestroy();
     mDelegate.onDestroy();
+  }
+
+  /**
+   * The callback that forwards predictive back to {@link #onBackPressed()}. It is disabled unless
+   * JS has a {@code BackHandler} listener, so the system can play the back-to-home animation.
+   */
+  public OnBackPressedCallback getBackPressedCallback() {
+    return mBackPressedCallback;
   }
 
   public @Nullable ReactDelegate getReactDelegate() {
@@ -122,11 +132,10 @@ public abstract class ReactActivity extends AppCompatActivity
   public void invokeDefaultOnBackPressed() {
     // Disabling callback so the fallback logic (finish activity) can run
     // as super.onBackPressed() will call all enabled callbacks in the dispatcher.
+    boolean wasEnabled = mBackPressedCallback.isEnabled();
     mBackPressedCallback.setEnabled(false);
     super.onBackPressed();
-    // Re-enable callback to ensure custom back handling works after activity resume
-    // Without this, the callback remains disabled when the app returns from background
-    mBackPressedCallback.setEnabled(true);
+    mBackPressedCallback.setEnabled(wasEnabled);
   }
 
   @Override

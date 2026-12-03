@@ -20,7 +20,7 @@ type TBackHandler = {
   addEventListener(
     eventName: BackPressEventName,
     handler: BackPressHandler,
-  ): {remove: () => void, ...},
+  ): {remove: () => void, setEnabled: (enabled: boolean) => void, ...},
 };
 
 const BackHandler: TBackHandler = {
@@ -28,6 +28,7 @@ const BackHandler: TBackHandler = {
   addEventListener(_eventName: BackPressEventName, _handler: BackPressHandler) {
     return {
       remove: emptyFunction,
+      setEnabled: emptyFunction,
     };
   },
 };

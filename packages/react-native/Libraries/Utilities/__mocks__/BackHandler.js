@@ -13,8 +13,9 @@ import type {HardwareBackPressEvent} from '../HardwareBackPressEvent';
 
 import {HardwareBackPressEvent as HardwareBackPressEventClass} from '../HardwareBackPressEvent';
 
-const _backPressSubscriptions = new Set<
+const _backPressSubscriptions = new Map<
   (event: HardwareBackPressEvent) => ?boolean,
+  boolean,
 >();
 
 const BackHandler = {
@@ -23,11 +24,18 @@ const BackHandler = {
   addEventListener: function (
     eventName: BackPressEventName,
     handler: (event: HardwareBackPressEvent) => ?boolean,
-  ): {remove: () => void, ...} {
-    _backPressSubscriptions.add(handler);
+  ): {remove: () => void, setEnabled: (enabled: boolean) => void, ...} {
+    if (!_backPressSubscriptions.has(handler)) {
+      _backPressSubscriptions.set(handler, true);
+    }
     return {
       remove: () => {
         _backPressSubscriptions.delete(handler);
+      },
+      setEnabled: (enabled: boolean) => {
+        if (_backPressSubscriptions.has(handler)) {
+          _backPressSubscriptions.set(handler, enabled);
+        }
       },
     };
   },
@@ -35,7 +43,10 @@ const BackHandler = {
   mockPressBack: function () {
     const event = new HardwareBackPressEventClass();
     let invokeDefault = true;
-    const subscriptions = [..._backPressSubscriptions].reverse();
+    const subscriptions = [..._backPressSubscriptions]
+      .filter(([, enabled]) => enabled)
+      .map(([handler]) => handler)
+      .reverse();
     for (let i = 0; i < subscriptions.length; ++i) {
       if (subscriptions[i](event)) {
         invokeDefault = false;
