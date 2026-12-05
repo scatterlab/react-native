@@ -214,12 +214,13 @@ public class FabricUIManager
   private volatile boolean mDestroyed = false;
 
   /**
-   * onHostPause detaches the frame callback, so mount items committed off the UI thread would pile
-   * up until resume and then run in a single frame with no time budget (minutes of commits behind
-   * a full-screen ad Activity is enough for an ANR). While paused, each such commit instead posts
-   * one drain to the UI thread; see {@link #drainMountItemsWhileHostPaused}.
+   * The frame callback only runs between onHostResume and onHostPause. Outside that window mount
+   * items committed off the UI thread would pile up and then run in a single frame with no time
+   * budget (minutes of commits behind a full-screen ad Activity is enough for an ANR), so each
+   * such commit, and onHostPause itself, posts one drain instead; see {@link
+   * #drainMountItemsWhileHostPaused}.
    */
-  private volatile boolean mIsHostPaused = false;
+  private volatile boolean mIsHostResumed = false;
 
   private final AtomicBoolean mPausedDrainTaskPending = new AtomicBoolean(false);
 
@@ -1002,16 +1003,8 @@ public class FabricUIManager
                 }
               };
           runnable.run();
-        } else if (mIsHostPaused
-            && !mDestroyed
-            && mPausedDrainTaskPending.compareAndSet(false, true)) {
-          UiThreadUtil.runOnUiThread(
-              new GuardedRunnable(mReactApplicationContext) {
-                @Override
-                public void runGuarded() {
-                  drainMountItemsWhileHostPaused();
-                }
-              });
+        } else if (!mIsHostResumed) {
+          schedulePausedDrain();
         }
       }
     }
@@ -1296,7 +1289,7 @@ public class FabricUIManager
 
   @Override
   public void onHostResume() {
-    mIsHostPaused = false;
+    mIsHostResumed = true;
     mDispatchUIFrameCallback.resume();
   }
 
@@ -1307,8 +1300,22 @@ public class FabricUIManager
 
   @Override
   public void onHostPause() {
-    mIsHostPaused = true;
+    mIsHostResumed = false;
     mDispatchUIFrameCallback.pause();
+    // Items added just before the pause found the host resumed and posted nothing.
+    schedulePausedDrain();
+  }
+
+  private void schedulePausedDrain() {
+    if (!mDestroyed && mPausedDrainTaskPending.compareAndSet(false, true)) {
+      UiThreadUtil.runOnUiThread(
+          new GuardedRunnable(mReactApplicationContext) {
+            @Override
+            public void runGuarded() {
+              drainMountItemsWhileHostPaused();
+            }
+          });
+    }
   }
 
   @UiThread
@@ -1316,8 +1323,13 @@ public class FabricUIManager
   private void drainMountItemsWhileHostPaused() {
     mPausedDrainTaskPending.set(false);
     // After a resume the frame callback owns draining again.
-    if (mDestroyed || !mIsHostPaused || !mDispatchUIFrameCallback.mIsMountingEnabled) {
+    if (mDestroyed || mIsHostResumed || !mDispatchUIFrameCallback.mIsMountingEnabled) {
       return;
+    }
+    // Same order as the frame callback: a preallocation left queued until resume would recreate
+    // views that a drained Delete already removed.
+    if (!ReactNativeFeatureFlags.disableViewPreallocationAndroid() && mBinding != null) {
+      mBinding.drainPreallocateViewsQueue();
     }
     try {
       mMountItemDispatcher.tryDispatchMountItems();

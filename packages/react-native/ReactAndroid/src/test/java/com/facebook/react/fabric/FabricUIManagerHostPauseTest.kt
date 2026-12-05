@@ -18,6 +18,7 @@ import com.facebook.react.internal.featureflags.ReactNativeFeatureFlagsForTests
 import com.facebook.react.modules.core.ReactChoreographer
 import com.facebook.react.uimanager.ViewManagerRegistry
 import com.facebook.testutils.fakes.FakeBatchEventDispatchedListener
+import com.facebook.testutils.shadows.ShadowFabricUIManagerBinding
 import com.facebook.testutils.shadows.ShadowNativeLoader
 import com.facebook.testutils.shadows.ShadowPerformanceTracer
 import com.facebook.testutils.shadows.ShadowSoLoader
@@ -29,17 +30,26 @@ import org.junit.runner.RunWith
 import org.mockito.kotlin.mock
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadow.api.Shadow
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.LooperMode
 
 /**
- * Mount items committed off the UI thread while the host is paused are drained by a UI-thread post,
- * since the frame callback is detached until resume. ReactChoreographer is mocked, so no frame
- * callback ever runs here: anything executed came from that post.
+ * Mount items committed off the UI thread while the host is not resumed are drained by a UI-thread
+ * post, since the frame callback only runs while resumed. ReactChoreographer is mocked, so no frame
+ * callback ever runs here: anything executed came from such a post.
  */
 @RunWith(RobolectricTestRunner::class)
 @LooperMode(LooperMode.Mode.PAUSED)
-@Config(shadows = [ShadowSoLoader::class, ShadowNativeLoader::class, ShadowPerformanceTracer::class])
+@Config(
+    shadows =
+        [
+            ShadowSoLoader::class,
+            ShadowNativeLoader::class,
+            ShadowPerformanceTracer::class,
+            ShadowFabricUIManagerBinding::class,
+        ]
+)
 class FabricUIManagerHostPauseTest {
 
   private lateinit var reactContext: ReactApplicationContext
@@ -110,6 +120,8 @@ class FabricUIManagerHostPauseTest {
   @Test
   fun paused_backgroundCommits_drainOnUiThread() {
     underTest.onHostPause()
+    // Run the drain onHostPause posts, so only the commits themselves can trigger the next one.
+    shadowOf(getMainLooper()).idle()
 
     scheduleFromBackgroundThread(mountItem)
     scheduleFromBackgroundThread(mountItem)
@@ -139,5 +151,51 @@ class FabricUIManagerHostPauseTest {
     shadowOf(getMainLooper()).idle()
 
     assertThat(executionCount).isZero()
+  }
+
+  @Test
+  fun notYetResumed_backgroundCommit_drainsOnUiThread() {
+    scheduleFromBackgroundThread(mountItem)
+    shadowOf(getMainLooper()).idle()
+
+    assertThat(executionCount).isEqualTo(1)
+  }
+
+  @Test
+  fun commitQueuedJustBeforePause_drainsAfterPause() {
+    underTest.onHostResume()
+    scheduleFromBackgroundThread(mountItem)
+    shadowOf(getMainLooper()).idle()
+    assertThat(executionCount).isZero()
+
+    underTest.onHostPause()
+    shadowOf(getMainLooper()).idle()
+
+    assertThat(executionCount).isEqualTo(1)
+  }
+
+  @Test
+  fun pausedDrain_drainsPreallocationQueueBeforeMountItems() {
+    val binding = FabricUIManagerBinding()
+    underTest.setBinding(binding)
+    underTest.onHostPause()
+    shadowOf(getMainLooper()).idle()
+
+    val events = mutableListOf<String>()
+    Shadow.extract<ShadowFabricUIManagerBinding>(binding).onDrainPreallocateViewsQueue = {
+      events.add("preallocate")
+    }
+    scheduleFromBackgroundThread(
+        object : MountItem {
+          override fun execute(mountingManager: MountingManager) {
+            events.add("mount")
+          }
+
+          override fun getSurfaceId(): Int = View.NO_ID
+        }
+    )
+    shadowOf(getMainLooper()).idle()
+
+    assertThat(events).containsExactly("preallocate", "mount")
   }
 }
