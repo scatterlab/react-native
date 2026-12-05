@@ -107,6 +107,7 @@ import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * We instruct ProGuard not to strip out any fields or methods, because many of these methods are
@@ -211,6 +212,16 @@ public class FabricUIManager
    * Catalyst instance is being destroyed, we should cease all operation here.
    */
   private volatile boolean mDestroyed = false;
+
+  /**
+   * onHostPause detaches the frame callback, so mount items committed off the UI thread would pile
+   * up until resume and then run in a single frame with no time budget (minutes of commits behind
+   * a full-screen ad Activity is enough for an ANR). While paused, each such commit instead posts
+   * one drain to the UI thread; see {@link #drainMountItemsWhileHostPaused}.
+   */
+  private volatile boolean mIsHostPaused = false;
+
+  private final AtomicBoolean mPausedDrainTaskPending = new AtomicBoolean(false);
 
   private boolean mDriveCxxAnimations = false;
 
@@ -991,6 +1002,16 @@ public class FabricUIManager
                 }
               };
           runnable.run();
+        } else if (mIsHostPaused
+            && !mDestroyed
+            && mPausedDrainTaskPending.compareAndSet(false, true)) {
+          UiThreadUtil.runOnUiThread(
+              new GuardedRunnable(mReactApplicationContext) {
+                @Override
+                public void runGuarded() {
+                  drainMountItemsWhileHostPaused();
+                }
+              });
         }
       }
     }
@@ -1275,6 +1296,7 @@ public class FabricUIManager
 
   @Override
   public void onHostResume() {
+    mIsHostPaused = false;
     mDispatchUIFrameCallback.resume();
   }
 
@@ -1285,7 +1307,25 @@ public class FabricUIManager
 
   @Override
   public void onHostPause() {
+    mIsHostPaused = true;
     mDispatchUIFrameCallback.pause();
+  }
+
+  @UiThread
+  @ThreadConfined(UI)
+  private void drainMountItemsWhileHostPaused() {
+    mPausedDrainTaskPending.set(false);
+    // After a resume the frame callback owns draining again.
+    if (mDestroyed || !mIsHostPaused || !mDispatchUIFrameCallback.mIsMountingEnabled) {
+      return;
+    }
+    try {
+      mMountItemDispatcher.tryDispatchMountItems();
+    } catch (Exception ex) {
+      FLog.e(TAG, "Exception thrown when draining mount items while host is paused", ex);
+      mDispatchUIFrameCallback.mIsMountingEnabled = false;
+      throw ex;
+    }
   }
 
   @Override
