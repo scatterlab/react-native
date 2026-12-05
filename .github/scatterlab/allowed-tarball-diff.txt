@@ -134,3 +134,8 @@ ReactAndroid/src/main/java/com/facebook/react/modules/core/DeviceEventManagerMod
 ReactAndroid/src/main/java/com/facebook/react/util/AndroidVersion.kt
 React/FBReactNativeSpec/FBReactNativeSpec/FBReactNativeSpec.h
 React/FBReactNativeSpec/FBReactNativeSpec/FBReactNativeSpec-generated.mm
+# Drain Fabric mount items while the host is paused. onHostPause detaches the frame callback,
+# so commits made off the UI thread used to pile up until resume and run in one frame (ANR
+# after a long full-screen ad). Each such commit now posts one drain to the UI thread.
+# Reaches the app only through this fork's Android prebuilt release.
+ReactAndroid/src/main/java/com/facebook/react/fabric/FabricUIManager.java
