@@ -221,7 +221,7 @@ public class FabricUIManager
    */
   private volatile boolean mIsHostPaused = false;
 
-  private final AtomicBoolean mIsPausedDrainPosted = new AtomicBoolean(false);
+  private final AtomicBoolean mPausedDrainTaskPending = new AtomicBoolean(false);
 
   private boolean mDriveCxxAnimations = false;
 
@@ -1004,7 +1004,7 @@ public class FabricUIManager
           runnable.run();
         } else if (mIsHostPaused
             && !mDestroyed
-            && mIsPausedDrainPosted.compareAndSet(false, true)) {
+            && mPausedDrainTaskPending.compareAndSet(false, true)) {
           UiThreadUtil.runOnUiThread(
               new GuardedRunnable(mReactApplicationContext) {
                 @Override
@@ -1314,7 +1314,7 @@ public class FabricUIManager
   @UiThread
   @ThreadConfined(UI)
   private void drainMountItemsWhileHostPaused() {
-    mIsPausedDrainPosted.set(false);
+    mPausedDrainTaskPending.set(false);
     // After a resume the frame callback owns draining again.
     if (mDestroyed || !mIsHostPaused || !mDispatchUIFrameCallback.mIsMountingEnabled) {
       return;
