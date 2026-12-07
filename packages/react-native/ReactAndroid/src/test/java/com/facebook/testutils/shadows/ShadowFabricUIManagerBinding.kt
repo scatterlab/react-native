@@ -33,5 +33,10 @@ class ShadowFabricUIManagerBinding {
     reportedMountSurfaceIds.add(surfaceId)
   }
 
-  @Implementation fun drainPreallocateViewsQueue() = Unit
+  var onDrainPreallocateViewsQueue: () -> Unit = {}
+
+  @Implementation
+  fun drainPreallocateViewsQueue() {
+    onDrainPreallocateViewsQueue()
+  }
 }
