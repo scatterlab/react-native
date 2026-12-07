@@ -23,4 +23,11 @@ class ShadowFabricUIManagerBinding {
   fun pullAndExecuteTransaction(surfaceId: Int) {
     pulledSurfaceIds.add(surfaceId)
   }
+
+  var onDrainPreallocateViewsQueue: () -> Unit = {}
+
+  @Implementation
+  fun drainPreallocateViewsQueue() {
+    onDrainPreallocateViewsQueue()
+  }
 }
