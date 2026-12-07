@@ -108,3 +108,9 @@ ReactAndroid/src/main/java/com/facebook/react/util/AndroidVersion.kt
 React/FBReactNativeSpec/FBReactNativeSpec/FBReactNativeSpec.h
 React/FBReactNativeSpec/FBReactNativeSpec/FBReactNativeSpec-generated.mm
 React/FBReactNativeSpec/FBReactNativeSpecJSI.h
+# Drain Fabric mount items committed off the UI thread on the UI thread whenever the host is
+# not resumed (no frame callback then), and once on pause, preallocation queue first, instead
+# of running the backlog in one frame after resume (ANR after a long full-screen ad). The
+# pull model's onTransactionAvailable posts the same drain.
+# Reaches the app only through this fork's Android prebuilt release.
+ReactAndroid/src/main/java/com/facebook/react/fabric/FabricUIManager.java
