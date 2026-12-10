@@ -28,7 +28,7 @@ configuration.resolutionStrategy.force(
 | 호스팅 | GitHub Release 에셋 | 릴리스 AAR 160MB · 디버그 AAR 268MB. npm tarball 동봉은 tarball-diff 게이트와 install 시간을 둘 다 깨뜨린다 |
 | 소비 배선 | fork npm 패키지의 gradle 스크립트 + 소비자 `settings.gradle.kts` 한 줄 | 판정·다운로드·검증·abort를 fork가 소유한다. `@react-native/gradle-plugin`에는 넣을 수 없다 — sibling은 업스트림 정확 버전 고정이 불변식이다 |
 | 게이트 | 릴리스가 없으면 **abort** | iOS `FORK_REQUIRES_OWN_PREBUILT`와 동일. 모든 `-scatterlab.N`이 Android 릴리스를 가져야 한다 |
-| 공개 시점 | `build`가 **draft**로 만들고, `verify`가 통과한 뒤에만 공개(`--draft=false`) | draft는 push 권한자에게만 보이고 에셋 URL이 나머지에게 404다. 미검증 릴리스가 그 창에서 노출되지 않는다 |
+| 공개 시점 | `verify`가 `build`의 workflow artifact로 **draft**를 만들고, 검사가 통과한 뒤에만 공개(`--draft=false`) | draft는 push 권한자에게만 보이고 에셋 URL이 나머지에게 404다. 미검증 릴리스가 그 창에서 노출되지 않는다 |
 | 캐시 | `~/.gradle/scatterlab-react-native/<fork-version>/maven` | 아래 "좌표 충돌" 참조 |
 
 ## 저장소 순서 — 소비자도 한 가지를 해야 한다
@@ -149,7 +149,7 @@ env ORG_GRADLE_PROJECT_react.internal.useHermesStable=true \
 
 에셋 업로드는 **clobber 하지 않는다.** 소비자 캐시가 버전별로 스코프돼 있어 같은 태그의 에셋을 갈아끼우면 이미 받아 둔 개발자·러너는 영구히 옛 것을 쓴다. 새 `-scatterlab.N`을 낸다.
 
-`build`는 릴리스를 **draft**로 만든다(`gh release create --draft`). draft는 push 권한자에게만 보이고 에셋 다운로드 URL이 그 외에는 404다 — `verify`가 전부 통과할 때까지 미검증 릴리스가 소비자에게 노출되지 않는다. 같은 태그가 이미 **공개**된 릴리스로 있으면 재실행을 abort한다(소비자가 이미 본 릴리스에 검증 안 된 에셋을 얹지 않기 위해서다). draft로 있으면 — 이전 실행이 에셋을 올리다 `verify`에서 실패해 남은 경우다 — 그 draft를 **삭제하고 새로 만든다.** draft는 push 권한 없는 쪽에는 애초에 존재한 적이 없어 지워도 안전하고, 재사용하는 대신 지우고 다시 만들어야 부분 실행에서 올라간 에셋(예: debug AAR만 올라간 상태)이 이번 실행 결과와 섞여 남지 않는다.
+릴리스는 `verify`(arc 러너)가 `build`가 올린 workflow artifact를 받아 **draft**로 만든다(`gh release create --draft`). 맥 `build` 잡에서 만들면 contents:write 토큰으로도 `HTTP 403: Resource not accessible by integration`이 났기 때문이다 — iOS도 릴리스는 arc 러너에서 만든다. draft는 push 권한자에게만 보이고 에셋 다운로드 URL이 그 외에는 404다 — `verify`가 전부 통과할 때까지 미검증 릴리스가 소비자에게 노출되지 않는다. 같은 태그가 이미 **공개**된 릴리스로 있으면 재실행을 abort한다(소비자가 이미 본 릴리스에 검증 안 된 에셋을 얹지 않기 위해서다). draft로 있으면 — 이전 실행이 에셋을 올리다 `verify`에서 실패해 남은 경우다 — 그 draft를 **삭제하고 새로 만든다.** draft는 push 권한 없는 쪽에는 애초에 존재한 적이 없어 지워도 안전하고, 재사용하는 대신 지우고 다시 만들어야 부분 실행에서 올라간 에셋(예: debug AAR만 올라간 상태)이 이번 실행 결과와 섞여 남지 않는다.
 
 ## 소비자 배선
 
