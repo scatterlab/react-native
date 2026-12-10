@@ -342,8 +342,36 @@ jobs:
           path: ${{ steps.pack.outputs.dir }}
           if-no-files-found: error
 
+      - name: Save the Android ccache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: scatterlab-ccache-android-${{ hashFiles('packages/react-native/ReactAndroid/**/*.cpp', 'packages/react-native/ReactAndroid/**/*.h', 'packages/react-native/ReactCommon/**/*.cpp', 'packages/react-native/ReactAndroid/**/CMakeLists.txt', 'packages/react-native/ReactCommon/**/CMakeLists.txt') }}
+
+      # A shared runner: the build products are several GB.
+      - name: Clean the build products
+        if: always()
+        run: rm -rf /tmp/maven-local
+
+  verify:
+    needs: [prepare, build]
+    if: ${{ !inputs.dry_run }}
+    runs-on: arc-messenger-dev
+    permissions:
+      contents: write
+    steps:
+      # Created here, on the Linux runner, rather than in `build`: from the mac build job the
+      # release POST came back HTTP 403 "Resource not accessible by integration" on every
+      # attempt with a contents:write token, while the iOS workflow - which creates its
+      # release on this runner - kept working. `build` only uploads the workflow artifact.
+      - name: Download the build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: prebuilt-android-${{ inputs.version }}
+          path: ${{ runner.temp }}/assets
+
       - name: Create the release (draft) and upload the assets
-        if: ${{ !inputs.dry_run }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # gh release/api resolve the repository from the local git remote by default;
@@ -351,7 +379,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.prepare.outputs.tag }}
           VERSION: ${{ inputs.version }}
-          DIR: ${{ steps.pack.outputs.dir }}
+          DIR: ${{ runner.temp }}/assets
         run: |
           set -euo pipefail
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -393,25 +421,6 @@ jobs:
             --prerelease --draft
           gh release upload "$TAG" "$DIR"/*
 
-      - name: Save the Android ccache
-        if: always()
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ runner.temp }}/ccache
-          key: scatterlab-ccache-android-${{ hashFiles('packages/react-native/ReactAndroid/**/*.cpp', 'packages/react-native/ReactAndroid/**/*.h', 'packages/react-native/ReactCommon/**/*.cpp', 'packages/react-native/ReactAndroid/**/CMakeLists.txt', 'packages/react-native/ReactCommon/**/CMakeLists.txt') }}
-
-      # A shared runner: the build products are several GB.
-      - name: Clean the build products
-        if: always()
-        run: rm -rf /tmp/maven-local
-
-  verify:
-    needs: [prepare, build]
-    if: ${{ !inputs.dry_run }}
-    runs-on: arc-messenger-dev
-    permissions:
-      contents: write
-    steps:
       - name: Assert the release is consumable, then publish it
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
