@@ -141,8 +141,14 @@ jobs:
         # Unset, setup resolves Hermes from npm's `latest-v1` dist-tag, which moves
         # independently of this tree. Consumers get the hermes-engine pod at
         # version.properties, so build against that one - as upstream does for stable.
+        # setup extracts the deps tarball into the fixed /tmp/react-native-dependencies and
+        # never clears it. On these self-hosted runners /tmp outlives the job, so a newer
+        # tarball lands on top of an older one: a _CodeSignature file the new signature no
+        # longer has (0.88.2's CodeRequirements-1) survives, and Xcode then rejects the
+        # xcframework with "invalid or unsupported format for signature".
         run: |
           set -euo pipefail
+          rm -rf /tmp/react-native-dependencies
           HERMES_VERSION=$(sed -n 's/^HERMES_VERSION_NAME=//p' sdks/hermes-engine/version.properties)
           [ -n "$HERMES_VERSION" ] || { echo "::error::HERMES_VERSION_NAME missing from sdks/hermes-engine/version.properties"; exit 1; }
           echo "HERMES_VERSION=$HERMES_VERSION" >> "$GITHUB_ENV"
@@ -229,7 +235,7 @@ jobs:
       - name: Clean the build products
         if: always()
         working-directory: packages/react-native
-        run: rm -rf .build third-party
+        run: rm -rf .build third-party /tmp/react-native-dependencies
 
   verify:
     needs: [prepare, build]
