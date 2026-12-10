@@ -205,11 +205,11 @@ jobs:
           fi
           set -o pipefail
 
-          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install 'cmake;3.30.5' 'ndk;27.1.12297006'
+          "$SDKMANAGER" --sdk_root="$ANDROID_HOME" --install 'cmake;3.30.5' 'ndk;28.2.13676358'
 
           # Prove it landed rather than trusting sdkmanager's exit code, which stays 0 for
           # a package it silently declined to install.
-          for required in "$ANDROID_HOME/cmake/3.30.5" "$ANDROID_HOME/ndk/27.1.12297006"; do
+          for required in "$ANDROID_HOME/cmake/3.30.5" "$ANDROID_HOME/ndk/28.2.13676358"; do
             if [ ! -d "$required" ]; then
               echo "::error::$required is still missing after sdkmanager ran"
               echo "cmake dirs:"; ls -1 "$ANDROID_HOME/cmake" 2>/dev/null || echo "  (none)"
@@ -217,7 +217,7 @@ jobs:
               exit 1
             fi
           done
-          echo "cmake 3.30.5 and ndk 27.1.12297006 present"
+          echo "cmake 3.30.5 and ndk 28.2.13676358 present"
 
       # Without a warm ccache every run is a full C++ rebuild of ReactCommon.
       # CCACHE_DIR is set explicitly: ccache's default differs per platform, and the cache
